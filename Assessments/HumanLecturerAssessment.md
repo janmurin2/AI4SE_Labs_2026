@@ -45,3 +45,19 @@
 | OS7. Consistency across requirements - consistent language and vocabulary, no semantically contradictive/conflicting requirements | Yes | 0.33 | |
 | OS8. Completeness - Make sure not to ignore requirements from the input documents | Yes | 0.33 | |
 | OS9. Blacklist - if an identified requirement is discarded because it is confiting, or nonsensical, it should also be recorded in separate section with explanation why it was discarded | Yes | 0.33 | |
+
+# Week 05 Designing
+- Awarded: 5b out of 5b
+- Commentary: Breakdown below
+
+## Task 1
+- Awarded: 1.5b
+- Commentary: nice that you first went for structured analysis of the requirements before exploring the options; the architecture exploration features some nice deep dives and curious questions, that's the way to go; tiny detail that caught my attention is phrase 'stav poznania' - a favourite one of company co-owner/researcher I partly work under - hold onto that one
+
+## Task 2
+- Awarded: 1.5b
+- Commentary: very thoughtful and detailed reiterations of the ADR; discussing, selecting, and optimizing towards a specific ADR template is a wonderful idea; great that you feature decision reasoning - an important part many missed, you have both  short and detailed version; the weighing matrix is a great addition, the one feature I would add is reasoning about individual scores - why exactly is Payment consistency for B equal to 3 (to enable auditing the matrix); you also show several ADRs, I take it one is major and others are for some subparts - this enables more detailed for important subsparts, maybe better modularization, work distribution and tracing, just make sure that such 'sub-decisions' can easily be found from the 'landing', i.e. main document or main part of the document
+
+## Task 3
+- Awarded: 2b
+- Commentary: great that you observe some quality and speed improvements with the skill; the shortcomings could be mitigated by refining the skill; depending on the task and your goal, you may refine the skill towards (almost full) autonomy, or towards more meaningful conversation; the point is that if you walk the same path, you should not have to deal will hurdles and obstacles you had to deal with the first time; fantastic that your skill includes runnables code (finally, someone!), note that you can use runnable code also for quality gates and immediate feedback in the skill; additional files such as template and question/quality check lists are also a great touch; the skill is nicely detailed, and inclusion of quality checks is also nice; the habit of storing completed (complex) tasks/sessions as skills and reusing them can help you create your own personal toolbox you can rely on
