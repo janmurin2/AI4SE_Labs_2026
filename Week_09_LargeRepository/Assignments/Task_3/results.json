@@ -1,0 +1,115 @@
+{
+  "task": 3,
+  "setup": "agents.md",
+  "assistant": "Claude Code",
+  "model": "claude-opus-5-5",
+  "method": "New session after generating hierarchical AGENTS.md files in data/dragon-rider. One fresh general-purpose subagent per question (read-only, data/answers and earlier results.json excluded), politely asked to read the root AGENTS.md first and follow the nested AGENTS.md files down to the relevant code. total_tokens, tool_uses and duration taken from Claude Code agent usage stats; total_tokens is the subagent's total token count (no input/output split available). Agents ran in parallel; inference_time_s is per-agent wall-clock.",
+  "date": "2026-12-08",
+  "questions": [
+    {
+      "id": 1,
+      "topic": "HeraldServlet RuneProvider autowiring returns null",
+      "answer": "**Why dragonrider is null**\n\nHeraldServlet creates your RuneProvider itself, by reflection, in init() (dragon-rider-web/.../web/embedded/HeraldServlet.java, ~lines 115-134):\n\n```java\nif (dragonrider == null) {\n    String className = servletConfig.getInitParameter(PROVIDER_PARAM_NAME); // \"runeprovider\"\n    Object o = Class.forName(className).newInstance();   // plain new DragonRoost()\n    runeprovider = (RuneProvider) o;\n    dragonrider = runeprovider.getDragonRider();\n}\n```\n\nThat object is not your Spring @Component bean, so @Autowired is never processed on it. How you define the dragon-rider bean makes no difference. RuneProvider (dragon-rider-core/.../web/RuneProvider.java) only promises \"give me a DragonRider\", and the provider is expected to build one itself. The newer DragonRiderServlet works the same way: it calls a static getInstance() by reflection (~lines 143-163).\n\n**Fix A: the provider builds DragonRider itself, without Spring**\n```java\npublic class DragonRoost implements RuneProvider {\n    private final DragonRider dragonrider = new DragonRider(\"dragonrider.xml\");\n    @Override public DragonRider getDragonRider() { return dragonrider; }\n}\n```\n\n**Fix B: get the bean from Spring through a static context holder**\n```java\n@Component\npublic class DragonRoost implements RuneProvider, ApplicationContextAware {\n    private static ApplicationContext ctx;\n    @Override public void setApplicationContext(ApplicationContext c) { ctx = c; }\n    @Override public DragonRider getDragonRider() { return ctx.getBean(DragonRider.class); }\n}\n```\nThe Spring context (e.g. from ContextLoaderListener) must start before the console servlet.\n\n**Fix C: register the servlet in code and inject the bean.** init() skips the reflection when dragonrider is already set; it logs \"dragonrider was injected\" (~line 137). HeraldServlet and DragonRiderServlet both have a public setDragonRider():\n```java\n@Bean\npublic ServletRegistrationBean<HeraldServlet> dragonRiderConsole(DragonRider dragonRider) {\n    HeraldServlet s = new HeraldServlet();\n    s.setDragonRider(dragonRider);\n    ServletRegistrationBean<HeraldServlet> reg = new ServletRegistrationBean<>(s, \"/dragon-rider-console\");\n    reg.setLoadOnStartup(1);\n    return reg;\n}\n```\nWith each fix, the servlet then puts the instance into the servlet context under \"DRAGONRIDER\", where the JSP tags read it.",
+      "sources": [
+        "dragon-rider-web/src/main/java/org/dragonrider/web/embedded/HeraldServlet.java",
+        "dragon-rider-web/src/main/java/org/dragonrider/web/DragonRiderServlet.java",
+        "dragon-rider-core/src/main/java/org/dragonrider/web/RuneProvider.java",
+        "dragon-rider-web/src/main/java/org/dragonrider/web/embedded/ConsoleConstants.java",
+        "dragon-rider-web/src/main/java/org/dragonrider/web/bean/WebConstants.java"
+      ],
+      "agents_md_used": [
+        "AGENTS.md",
+        "dragon-rider-web/AGENTS.md",
+        "dragon-rider-web/src/main/java/org/dragonrider/web/AGENTS.md",
+        "dragon-rider-web/src/main/java/org/dragonrider/web/embedded/AGENTS.md"
+      ],
+      "agents_md_feedback": "Root and module files pointed straight to dragon-rider-web and named HeraldServlet. The package-level files added little over a grep. The module files don't mention that RuneProvider sits in dragon-rider-core (package org.dragonrider.web); the agent found it by grep. Glob did not list the generated files, so the agent used PowerShell to find them.",
+      "metrics": { "total_tokens": 69241, "tool_uses": 16, "inference_time_s": 48.2 }
+    },
+    {
+      "id": 2,
+      "topic": "Enable/disable a feature per application (shared JDBC store)",
+      "answer": "The JDBC store keeps one flag per feature, so apps that share the tables share the state. There are two ways to make it per application.\n\n**Option A (recommended): separate tables per application.** TreasuryLedger builds all its SQL with a JdbcQueryBuilder you can swap (TreasuryLedger.java ~lines 69-70, 452-464). The table name is prefix + coreName + suffix (defaults DRAGONRIDER_ and \"\"). There is also an optional schema (JdbcQueryBuilder.java ~lines 55-105).\n```java\n@Bean\npublic TreasuryLedger relicVault(DataSource ds, @Value(\"${app.name}\") String app) {\n    TreasuryLedger store = new TreasuryLedger(ds);\n    store.setQueryBuilder(new JdbcQueryBuilder(\"DRAGONRIDER_\", \"_\" + app.toUpperCase()));\n    return store;\n}\n\n@Bean\npublic DragonRider dragonRider(TreasuryLedger store) {\n    DragonRider dr = new DragonRider();\n    dr.setRelicVault(store);\n    dr.createSchema();   // creates the per-app tables if missing (DragonRider.java ~l.774)\n    return dr;\n}\n```\nXML equivalent: a JdbcQueryBuilder bean with constructor-args \"DRAGONRIDER_\" and \"_APP1\", set as the queryBuilder property of TreasuryLedger. TestFeature can then be ON in DRAGONRIDER_FEATURES_APP1 and OFF in DRAGONRIDER_FEATURES_APP2. The project's own tests do this: WillowLedgerRelicVaultPrefixTest (~l.55) and WillowLedgerPropertyStorePrefixTest (~l.57). Apply the same builder to the property store and audit repository if needed. Downside: a feature shared by all apps must be toggled once per app.\n\n**Option B: one shared table plus a strategy that checks the app.** DragonRider.check() first reads the stored flag and only then asks the feature's ToggleDoctrine (DragonRider.java ~l.175-196). So keep the feature ON and let the strategy decide.\n- Ready-made: ServerFilterStrategy (param grantedServers, compared with ctx \"serverHostName\" or the local host name) or ClientFilterStrategy (grantedClients). This works if the apps run on different hosts.\n- By app name: write a custom strategy:\n```java\npublic class ApplicationStrategy extends RevolvingDoctrine {\n    private final Set<String> apps = new HashSet<>();\n    @Override public void init(String featureName, Map<String,String> p) {\n        super.init(featureName, p);\n        for (String a : p.get(\"grantedApps\").split(\",\")) apps.add(a.trim());\n    }\n    @Override public boolean evaluate(String f, RelicVault s, ToggleContext ctx) {\n        String app = (ctx != null && ctx.containsKey(\"appName\"))\n                   ? ctx.getString(\"appName\") : System.getProperty(\"app.name\");\n        return apps.contains(app);\n    }\n}\n```\nTreasuryLedger saves the strategy class and its init params in the features table, so set grantedApps=App1 on TestFeature once.\n\nUse Option A to manage each app's features completely separately. Use Option B for one shared feature list with per-app rules.",
+      "sources": [
+        "dragon-rider-store-willow-ledger/src/main/java/org/dragonrider/willowledger/store/TreasuryLedger.java",
+        "dragon-rider-core/src/main/java/org/dragonrider/store/JdbcQueryBuilder.java",
+        "dragon-rider-core/src/main/java/org/dragonrider/DragonRider.java",
+        "dragon-rider-core/src/main/java/org/dragonrider/strategy/ServerFilterStrategy.java",
+        "dragon-rider-core/src/main/java/org/dragonrider/strategy/ClientFilterStrategy.java",
+        "dragon-rider-store-willow-ledger/src/test/java/org/dragonrider/test/store/WillowLedgerRelicVaultPrefixTest.java",
+        "dragon-rider-store-willow-ledger/src/test/java/org/dragonrider/test/store/WillowLedgerPropertyStorePrefixTest.java"
+      ],
+      "agents_md_used": [
+        "AGENTS.md",
+        "dragon-rider-store-willow-ledger/AGENTS.md",
+        "dragon-rider-store-willow-ledger/src/main/java/org/dragonrider/willowledger/store/AGENTS.md",
+        "dragon-rider-core/AGENTS.md",
+        "dragon-rider-core/src/main/java/org/dragonrider/store/AGENTS.md",
+        "dragon-rider-core/src/main/java/org/dragonrider/strategy/AGENTS.md"
+      ],
+      "agents_md_feedback": "The root vocabulary (*Ledger = JDBC, ToggleDoctrine = strategy) went straight to willow-ledger, and the package files listed JdbcQueryBuilder and the filter strategies. ERROR found: dragon-rider-store-willow-ledger/AGENTS.md has TreasuryLedger and CustodyLedger the wrong way round; the generated store-package AGENTS.md is correct.",
+      "metrics": { "total_tokens": 76900, "tool_uses": 20, "inference_time_s": 57.7 }
+    },
+    {
+      "id": 3,
+      "topic": "Change the CSS of the web console's table",
+      "answer": "DRAGONRIDER has no hook for injecting CSS. Both consoles in dragon-rider-web load their CSS and templates from the classpath, so you override them by shadowing the file under the same classpath name in your own project, or by adding your own rules after the library's.\n\n**1. Which console you use**\n- Legacy embedded console (HeraldServlet -> ConsoleRenderer): template dragon-rider-template.html, CSS dragon-rider-embedded.css, served at <servlet>?rsc=css. ConsoleRenderer.getCSS() (~l.586-613) loads it with the classloader and caches it in a static field.\n- Thymeleaf console (DragonRiderDispatcherServlet -> StaticResourceController): views/view-header.html loads static/css/bootstrap.min.css, style.css and dashboard.css. serveCss() calls FileUtils.loadFileAsString(), which tries the class, then its classloader, then the thread context classloader (~l.91-100).\n\n**2. Why the table is cut off**\nThe table class=\"table table-striped table-bordered\" sits in fixed-width Bootstrap containers (container -> span9 -> span12 in view-features.html; container width:95% in the legacy template). The column widths are inline <th style=\"width:..%\">, and ConsoleRenderer adds more inline cell styles (~l.480-533).\n\n**3. Override**\n\nOption A (Thymeleaf console, recommended): copy style.css from the jar to src/main/resources/static/css/style.css. WEB-INF/classes comes before the jars in WEB-INF/lib, so your copy wins. Keep the original content and add:\n```css\n#wrapper.container, .main-inner .container { width: 98% !important; }\n.span9, .span12 { width: 100% !important; }\n.widget-content { overflow-x: auto; }\n#featureTable { table-layout: auto; width: 100% !important; }\n#featureTable td { word-break: break-word; white-space: normal; }\n```\n\nOption B (legacy console): shadow dragon-rider-embedded.css in src/main/resources/ the same way:\n```css\n.container { width: 98% !important; }\n.widget-content { overflow-x: auto; }\n.table { table-layout: auto; }\n.table td { white-space: normal; word-break: break-word; }\n```\nYou can also shadow the HTML template, e.g. to add a <style> block. Inline styles can only be beaten with !important. Note: ConsoleConstants (lines 54 and 126) asks for dragonrider-embedded.css / dragonrider-template.html, but the files in this repo are named dragon-rider-*. Check the exact name inside the jar in IntelliJ (External Libraries).\n\nOption C (no repackaging): a servlet Filter that adds <link rel=\"stylesheet\" href=\"/my-overrides.css\"> before </head>, or a browser user-style.\n\n**Notes:** CSS and templates are cached for the life of the JVM, so restart after changing them. In IntelliJ, open External Libraries -> dragon-rider-web-<version>.jar to copy the originals. Or rebuild the module yourself with mvn -pl dragon-rider-web -am install.",
+      "sources": [
+        "dragon-rider-web/src/main/java/org/dragonrider/web/embedded/ConsoleRenderer.java",
+        "dragon-rider-web/src/main/java/org/dragonrider/web/embedded/ConsoleConstants.java",
+        "dragon-rider-web/src/main/java/org/dragonrider/web/embedded/HeraldServlet.java",
+        "dragon-rider-web/src/main/java/org/dragonrider/web/controller/StaticResourceController.java",
+        "dragon-rider-web/src/main/java/org/dragonrider/web/utils/FileUtils.java",
+        "dragon-rider-web/src/main/resources/dragon-rider-template.html",
+        "dragon-rider-web/src/main/resources/dragon-rider-embedded.css",
+        "dragon-rider-web/src/main/resources/views/view-header.html",
+        "dragon-rider-web/src/main/resources/views/view-features.html"
+      ],
+      "agents_md_used": [
+        "AGENTS.md",
+        "dragon-rider-web/AGENTS.md",
+        "dragon-rider-web/src/main/java/org/dragonrider/web/embedded/AGENTS.md",
+        "dragon-rider-web/src/main/resources/AGENTS.md",
+        "dragon-rider-web/src/main/resources/static/css/AGENTS.md",
+        "dragon-rider-web/src/main/resources/views/AGENTS.md"
+      ],
+      "agents_md_feedback": "Module file named both consoles and where the styles live, which helped a lot. The resource-level files listed the CSS and templates, but their descriptions are generic (\"Stylesheet.\", \"HTML template.\"), so the agent still grepped to find the table's styles.",
+      "metrics": { "total_tokens": 100132, "tool_uses": 22, "inference_time_s": 69.0 }
+    },
+    {
+      "id": 4,
+      "topic": "DB schema not created (BadSqlGrammarException) with autoCreate(true)",
+      "answer": "Your wiring is correct. DRAGONRIDER just never creates the tables by itself.\n\n**1. autoCreate(true) is about features, not tables.** It only sets a flag (DragonRider.java ~l.527-541). enable()/check() read that flag and insert a missing feature into the store (~l.301, 401, 437). No DDL runs. audit(true) only enables event logging.\n\n**2. Tables are created only by createSchema().** DragonRider.createSchema() (~l.774-784) calls createSchema() on all three stores, and each creates its tables if missing:\n- TreasuryLedger: DRAGONRIDER_FEATURES, _CUSTOM_PROPERTIES, _ROLES (~l.403-415)\n- CustodyLedger: DRAGONRIDER_PROPERTIES (~l.214-219)\n- AuditLedger: DRAGONRIDER_AUDIT (~l.89-94)\nOnly your own code or the web console's \"create schema\" button (HomeController.java ~l.100-103) calls it. So the first query hits a table that doesn't exist, and JdbcTemplate turns the SQL error into BadSqlGrammarException.\n\n**Fix:**\n```kotlin\n@Bean\nfun dragonRider(): DragonRider {\n    val source = MysqlDataSource().apply {\n        setURL(driverUrl); user = this@DragonCharter.user; password = this@DragonCharter.password\n    }\n    return DragonRider().apply {\n        relicVault      = TreasuryLedger(source)   // features\n        propertiesStore = CustodyLedger(source)    // properties\n        eventRepository = AuditLedger(source)      // audit\n        audit(true)\n        autoCreate(true)\n        createSchema()   // creates the DRAGONRIDER_* tables if missing\n    }\n}\n```\n\n**3. MySQL catch if it still fails.** JdbcUtils.isTableExist (~l.66-84) and CustodyLedger.isTableExist (~l.221-233) call getTables() with a null catalog. With Connector/J 8, a null catalog means \"search every database on the server\". If DRAGONRIDER_* tables exist in another database on that server, CREATE TABLE is skipped. Add the following to the URL: jdbc:mysql://host:3306/mydb?nullCatalogMeansCurrent=true\n\nLast resort: the DDL is in JdbcQueryBuilder.sqlCreateTable*() (~l.163-256). It is plain VARCHAR/INTEGER/TIMESTAMP and can be run by hand on MySQL.",
+      "sources": [
+        "dragon-rider-core/src/main/java/org/dragonrider/DragonRider.java",
+        "dragon-rider-core/src/main/java/org/dragonrider/store/JdbcQueryBuilder.java",
+        "dragon-rider-core/src/main/java/org/dragonrider/utils/JdbcUtils.java",
+        "dragon-rider-store-willow-ledger/src/main/java/org/dragonrider/willowledger/store/TreasuryLedger.java",
+        "dragon-rider-store-willow-ledger/src/main/java/org/dragonrider/willowledger/store/CustodyLedger.java",
+        "dragon-rider-store-willow-ledger/src/main/java/org/dragonrider/willowledger/store/AuditLedger.java",
+        "dragon-rider-web/src/main/java/org/dragonrider/web/controller/HomeController.java"
+      ],
+      "agents_md_used": [
+        "AGENTS.md",
+        "dragon-rider-core/AGENTS.md",
+        "dragon-rider-store-willow-ledger/AGENTS.md",
+        "dragon-rider-store-willow-ledger/src/main/java/org/dragonrider/willowledger/store/AGENTS.md"
+      ],
+      "agents_md_feedback": "Root vocabulary and module table went straight to willow-ledger. The same ERROR as Q2: the module-level willow-ledger AGENTS.md has TreasuryLedger/CustodyLedger swapped, which could have led to wrongly telling the user their wiring was wrong. The generated package-level file was correct.",
+      "metrics": { "total_tokens": 88582, "tool_uses": 21, "inference_time_s": 56.5 }
+    }
+  ],
+  "totals": {
+    "total_tokens": 334855,
+    "tool_uses": 79,
+    "inference_time_s": 231.4,
+    "wall_clock_parallel_s": 69.0
+  },
+  "comparison_vs_task1": {
+    "task1_totals": { "total_tokens": 242440, "tool_uses": 39, "inference_time_s": 156.8 },
+    "delta_total_tokens": 92415,
+    "delta_tool_uses": 40,
+    "delta_inference_time_s": 74.6,
+    "note": "With AGENTS.md, all 4 questions cost more tokens (+38 %), about twice as many tool calls and more time. The agents were told to read the AGENTS.md chain first, which added reads before any code was opened. Answer quality was not compared in detail with Task 1. The module-level willow-ledger AGENTS.md has an error (TreasuryLedger/CustodyLedger swapped) that two agents noticed and corrected from the source."
+  }
+}

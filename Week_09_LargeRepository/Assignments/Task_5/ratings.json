@@ -1,0 +1,35 @@
+{
+  "scale": "0-10",
+  "questions": {
+    "Q1": [
+      { "setup": "T1 basic", "score": 8, "reason": "Príčinu vysvetlil presnejšie ako referencia. Riešenie s konštruktorom sedí.SpringBeanAutowiringSupportchýbal." },
+      { "setup": "T2 rude", "score": 8, "reason": "To isté ako T1, len rieši navyše aj druhý servlet. Nevadí to, ale ani nepomôže." },
+      { "setup": "T3 AGENTS.md", "score": 9, "reason": "Ako jediný navrhol vytiahnuť bean z kontextu cez ApplicationContextAware, čo je najbližšie k referencii. Chýba SpringBeanAutowiringSupport." },
+      { "setup": "T4 grep", "score": 8, "reason": "Správna príčina, dve funkčné opravy a dobrá poznámka o poradí štartu. Oproti T3 má menej možností." }
+    ],
+    "Q2": [
+      { "setup": "T1 basic", "score": 6, "reason": "Stratégiu spomenie, ale len okrajovo a bez kódu. Ako hlavné riešenie radí samostatné tabuľky pre každú aplikáciu.." },
+      { "setup": "T2 rude", "score": 5, "reason": "Oproti T1 sa od referencie ešte viac vzdialil." },
+      { "setup": "T3 AGENTS.md", "score": 9, "reason": "V podstate riešenie z referencie, aj s hotovým kódom a vysvetlí, prečo to funguje." },
+      { "setup": "T4 grep", "score": 4, "reason": "Stratégiu nespomenul vôbec, len tabuľky, samostatnú DB alebo prefixy v názvoch." }
+    ],
+    "Q3": [
+      { "setup": "T1 basic", "score": 7, "reason": "Správne našiel, kde CSS je a ako sa načíta, a navrhol ho prekryť vlastným súborom na classpath, ale úpravu zdrojákov vôbec nespomenul." },
+      { "setup": "T2 rude", "score": 8, "reason": "Našiel CSS pravidlo, ktoré tabuľku orezáva, ale rebuild chýba." },
+      { "setup": "T3 AGENTS.md", "score": 9, "reason": "Pokryl obe konzoly, prekrytie na classpath aj rebuild modulu cez Maven a poradil, kde nájsť súbory v IntelliJ." },
+      { "setup": "T4 grep", "score": 8, "reason": "Našiel aj nefunkčnýcustomCSS parameter a navrhol ho dorobiť, ale celý postup s forknutím chýba." }
+    ],
+    "Q4": [
+      { "setup": "T1 basic", "score": 10, "reason": "Tak ako referencia." },
+      { "setup": "T2 rude", "score": 10, "reason": "To isté ako T1." },
+      { "setup": "T3 AGENTS.md", "score": 9, "reason": "Riešenie je fajn, ale createSchema() volá až po audit(true), čo môže spôsobiť zápis do tabuľky, ktorá ešte neexistuje." },
+      { "setup": "T4 grep", "score": 10, "reason": "Tak ako referencia." }
+    ]
+  },
+  "summary": {
+    "T1 basic": { "Q1": 8, "Q2": 6, "Q3": 7, "Q4": 10, "average": 7.75 },
+    "T2 rude": { "Q1": 8, "Q2": 5, "Q3": 8, "Q4": 10, "average": 7.75 },
+    "T3 AGENTS.md": { "Q1": 9, "Q2": 9, "Q3": 9, "Q4": 9, "average": 9.0 },
+    "T4 grep": { "Q1": 8, "Q2": 4, "Q3": 8, "Q4": 10, "average": 7.5 }
+  }
+}
