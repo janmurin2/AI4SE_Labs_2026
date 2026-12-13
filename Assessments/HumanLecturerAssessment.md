@@ -61,3 +61,31 @@
 ## Task 3
 - Awarded: 2b
 - Commentary: great that you observe some quality and speed improvements with the skill; the shortcomings could be mitigated by refining the skill; depending on the task and your goal, you may refine the skill towards (almost full) autonomy, or towards more meaningful conversation; the point is that if you walk the same path, you should not have to deal will hurdles and obstacles you had to deal with the first time; fantastic that your skill includes runnables code (finally, someone!), note that you can use runnable code also for quality gates and immediate feedback in the skill; additional files such as template and question/quality check lists are also a great touch; the skill is nicely detailed, and inclusion of quality checks is also nice; the habit of storing completed (complex) tasks/sessions as skills and reusing them can help you create your own personal toolbox you can rely on
+
+# Week 06 Implementation
+- Awarded: 4.5b out of 5b
+- Commentary: Breakdown below
+
+## Task 1
+- Awarded: 0.5b
+- Commentary: CLI commands are the most reasonable option here, so nice
+
+## Task 2
+- Awarded: 1b
+- Commentary: AST-based chunking with size-based fallback is a great choice (nice remark that you implement it despite the example repo not containing such case), especially with the size-based chunks having overlaps to mitigate context-based information loss; you could have also included non-code files - they may bring in extra information not present or obvious from code (but you are correct about excluding .git, build artifacts, etc.)
+
+## Task 3
+- Awarded: 1.5b
+- Commentary: TF-IDF is an okay choice (but you make cool additions with LSA and SVD), but an embedding model (even a small one) would have been more interesting; same way .npz is a nice choice over plain JSON, but vector database was the meta here; cool that your embeddings include a header
+
+## Task 4
+- Awarded: 0.5b
+- Commentary: cosine for vector similarity is the default, but usually also the best, so nice; nice that you perform explicit evaluation of your choices
+
+## Task 5
+- Awarded: 1b
+- Commentary: nice that your setup worked for most cases; great that you analyse the failing cases and the causes
+
+## Bonus 1
+- Awarded: 0b
+- Commentary: nothing submitted
