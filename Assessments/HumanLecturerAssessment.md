@@ -89,3 +89,37 @@
 ## Bonus 1
 - Awarded: 0b
 - Commentary: nothing submitted
+
+# Week 08 Dissecting
+- Awarded: 5b out of 5b
+- Commentary: task4 - I also found https://github.com/anthropics/claude-code/issues/27359 but perhaps overkill for this lab - a custom agent is a good option; task 8 - you kinda broke the 4th wall and partly defeated the purpose in the conversation - the agent was aware that it is supposed to use a rule because that was stated in the task files - we wanted to see if it applies a rule without knowing that rules are a big deal for us
+
+## Task 1 - System prompt
+- Awarded: 0.5b
+
+## Task 2 - Slash command
+- Awarded: 0.5b
+
+## Task 3 - AGENTS.md
+- Awarded: 0.5b
+
+## Task 4 - Profile / mode
+- Awarded: 0.5b
+
+## Task 5 - Skill
+- Awarded: 0.5b
+
+## Task 6 - Subagents
+- Awarded: 0.5b
+
+## Task 7 - MCP tools
+- Awarded: 0.5b
+
+## Task 8 - Rules
+- Awarded: 0.5b
+
+## Task 9 - Stored configuration
+- Awarded: 1b
+
+## Task 10 - Bonus: typical LLM workflow
+- Awarded: 0b
